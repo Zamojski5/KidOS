@@ -74,6 +74,7 @@ WAZNE:
 - NIE wymyslaj ksztaltu odpowiedzi — zawsze czytaj schemas.py
 - NIE tworz plikow "na zapas"
 - Sprawdz czy frontend store fields maja odpowiedniki w backend schemas — jesli nie, backend moze wymagac rozszerzenia
+- Po podpieciu endpointu do frontendu — ZAWSZE zaktualizuj tabele statusu integracji w `README.md` (sekcja "Status integracji API → Frontend")
 
 ## Auth integration
 - Register: POST `/api/v1/auth/register` body `{email?, phone?, password, role}` -> `{user, tokens: {access_token, refresh_token, token_type}}`
