@@ -1,0 +1,6 @@
+[submodule "Kidback"]
+	path = Kidback
+	url = ssh://git@gitea.nebula.homes:2222/kiddos/Kidback.git
+[submodule "Kidfront"]
+	path = Kidfront
+	url = ssh://git@gitea.nebula.homes:2222/kiddos/Kidfront.git
