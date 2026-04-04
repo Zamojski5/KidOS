@@ -26,15 +26,23 @@ git clone --recurse-submodules <repo-url>
 git submodule update --init --recursive
 ```
 
-### Backend
+```bash
+make setup    # Konfiguracja obu projektów (backend + frontend)
+make run      # Odpal wszystko w jednym terminalu (Ctrl+C zamyka wszystko)
+```
+
+### Osobno (opcjonalnie)
+
+#### Backend
 
 ```bash
 cd Kidback
 make setup    # Pierwsza konfiguracja (Docker, migracje, env)
 make dev      # Serwer API → http://localhost:8000/docs
+make worker   # ARQ worker (cron jobs, eventy)
 ```
 
-### Frontend
+#### Frontend
 
 ```bash
 cd Kidfront
