@@ -59,7 +59,7 @@ git submodule update --remote --merge
 
 ## Status integracji API → Frontend
 
-> Ostatnia aktualizacja: 2026-04-04
+> Ostatnia aktualizacja: 2026-04-11
 
 Legenda statusów:
 - ✅ **Gotowe** — serwis + typy + UI podpięte i działające
@@ -97,51 +97,54 @@ Legenda statusów:
 
 | Endpoint | Metoda | Ścieżka API | Frontend serwis | Strona/UI | Status |
 |----------|--------|-------------|-----------------|-----------|--------|
-| Register org | POST | `/organizations/register` | — | — | ❌ |
-| Get my org | GET | `/organizations/me` | — | — | ❌ |
-| Update my org | PATCH | `/organizations/me` | — | — | ❌ |
-| Submit verification | POST | `/organizations/verification/submit` | — | — | ❌ |
-| Invite member | POST | `/organizations/team/invite` | — | — | ❌ |
-| Get team | GET | `/organizations/team` | — | — | ❌ |
-| Remove member | DELETE | `/organizations/team/{user_id}` | — | — | ❌ |
-| Create location | POST | `/organizations/locations` | — | — | ❌ |
-| List locations | GET | `/organizations/locations` | — | — | ❌ |
-| Update location | PATCH | `/organizations/locations/{location_id}` | — | — | ❌ |
-| Create resource | POST | `/organizations/resources` | — | — | ❌ |
-| List resources | GET | `/organizations/resources` | — | — | ❌ |
-| Update resource | PATCH | `/organizations/resources/{resource_id}` | — | — | ❌ |
+| Register org | POST | `/organizations/register` | `organizations.ts` | `/onboarding/setup` | ✅ |
+| Get my org | GET | `/organizations/me` | `organizations.ts` | `/onboarding/setup` | ✅ |
+| Update my org | PATCH | `/organizations/me` | `organizations.ts` | `/onboarding/setup` | ✅ |
+| Logo upload URL | POST | `/organizations/me/logo/upload-url` | `organizations.ts` | `/onboarding/setup` | ✅ |
+| Logo confirm | POST | `/organizations/me/logo/confirm` | `organizations.ts` | `/onboarding/setup` | ✅ |
+| Logo delete | DELETE | `/organizations/me/logo` | `organizations.ts` | `/onboarding/setup` | ✅ |
+| Submit verification | POST | `/organizations/verification/submit` | `organizations.ts` | `/onboarding/setup` | ✅ |
+| Invite member | POST | `/organizations/team/invite` | `organizations.ts` | `/staff` | ✅ |
+| Get team | GET | `/organizations/team` | `organizations.ts` | `/staff` | ✅ |
+| Remove member | DELETE | `/organizations/team/{user_id}` | `organizations.ts` | `/staff` | ✅ |
+| Create location | POST | `/organizations/locations` | `organizations.ts` | `/onboarding/setup` | ✅ |
+| List locations | GET | `/organizations/locations` | `organizations.ts` | `/onboarding/setup` | ✅ |
+| Update location | PATCH | `/organizations/locations/{location_id}` | `organizations.ts` | `/infrastructure` | ✅ |
+| Create resource | POST | `/organizations/resources` | `organizations.ts` | `/infrastructure` | ✅ |
+| List resources | GET | `/organizations/resources` | `organizations.ts` | `/infrastructure` | ✅ |
+| Update resource | PATCH | `/organizations/resources/{resource_id}` | `organizations.ts` | `/infrastructure` | ✅ |
 
 ### Offers — Bruno: `02_organizer/organizations/offers/` + `03_public/catalog/`
 
 | Endpoint | Metoda | Ścieżka API | Frontend serwis | Strona/UI | Status |
 |----------|--------|-------------|-----------------|-----------|--------|
-| Create offer | POST | `/org/offers` | — | — | ❌ |
-| List org offers | GET | `/org/offers` | — | — | ❌ |
-| Get org offer | GET | `/org/offers/{offer_id}` | — | — | ❌ |
-| Update offer | PATCH | `/org/offers/{offer_id}` | — | — | ❌ |
-| Publish offer | POST | `/org/offers/{offer_id}/publish` | — | — | ❌ |
-| Archive offer | POST | `/org/offers/{offer_id}/archive` | — | — | ❌ |
-| Image upload URL | POST | `/org/offers/{offer_id}/images/upload-url` | — | — | ❌ |
-| Confirm image | POST | `/org/offers/{offer_id}/images/confirm` | — | — | ❌ |
-| Delete image | DELETE | `/org/offers/{offer_id}/images/{key}` | — | — | ❌ |
-| **Public** list offers | GET | `/offers` | — | — | ❌ |
-| **Public** get offer | GET | `/offers/{offer_id}` | — | — | ❌ |
+| Create offer | POST | `/org/offers` | `offers.ts → createOffer()` | `/offers/new/summary` | ✅ |
+| List org offers | GET | `/org/offers` | `offers.ts → listOrgOffers()` | `/offers` | ✅ |
+| Get org offer | GET | `/org/offers/{offer_id}` | `offers.ts → getOrgOffer()` | `/offers` | ✅ |
+| Update offer | PATCH | `/org/offers/{offer_id}` | `offers.ts → updateOffer()` | `/offers/[id]/edit` | ✅ |
+| Publish offer | POST | `/org/offers/{offer_id}/publish` | `offers.ts → publishOffer()` | `/offers` + `/offers/new/summary` | ✅ |
+| Archive offer | POST | `/org/offers/{offer_id}/archive` | `offers.ts → archiveOffer()` | `/offers` | ✅ |
+| Image upload URL | POST | `/org/offers/{offer_id}/images/upload-url` | `offers.ts → getImageUploadUrl()` | `/offers/[id]/edit` | ✅ |
+| Confirm image | POST | `/org/offers/{offer_id}/images/confirm` | `offers.ts → confirmImageUpload()` | `/offers/[id]/edit` | ✅ |
+| Delete image | DELETE | `/org/offers/{offer_id}/images/{key}` | `offers.ts → deleteOfferImage()` | `/offers/[id]/edit` | ✅ |
+| **Public** list offers | GET | `/offers` | `offers.ts → listPublicOffers()` | `/all-activities` | ✅ |
+| **Public** get offer | GET | `/offers/{offer_id}` | `offers.ts → getPublicOffer()` | `/offers/[id]` | ✅ |
 
 ### Variants & Sessions — Bruno: `02_organizer/organizations/variants/` + `03_public/variants/`
 
 | Endpoint | Metoda | Ścieżka API | Frontend serwis | Strona/UI | Status |
 |----------|--------|-------------|-----------------|-----------|--------|
-| Create variant | POST | `/org/variants` | — | — | ❌ |
-| Update variant | PATCH | `/org/variants/{variant_id}` | — | — | ❌ |
-| Generate sessions | POST | `/org/class-sessions/generate` | — | — | ❌ |
-| Cancel session | POST | `/org/class-sessions/{session_id}/cancel` | — | — | ❌ |
-| List sessions | GET | `/org/class-sessions` | — | — | ❌ |
-| List session groups | GET | `/org/session-groups` | — | — | ❌ |
-| Get session group | GET | `/org/session-groups/{group_id}` | — | — | ❌ |
-| Cancel session group | POST | `/org/session-groups/{group_id}/cancel` | — | — | ❌ |
-| **Public** get variant | GET | `/variants/{variant_id}` | — | — | ❌ |
-| **Public** variant sessions | GET | `/variants/{variant_id}/class-sessions` | — | — | ❌ |
-| **Public** session groups | GET | `/variants/{variant_id}/session-groups` | — | — | ❌ |
+| Create variant | POST | `/org/variants` | `variants.ts → createVariant()` | `/offers/new` wizard (auto-save) | 🔧 |
+| Update variant | PATCH | `/org/variants/{variant_id}` | `variants.ts → updateVariant()` | `/offers/new` wizard (auto-save) | 🔧 |
+| Generate sessions | POST | `/org/class-sessions/generate` | `variants.ts → generateSessions()` | `/offers/new/summary` | 🔧 |
+| Cancel session | POST | `/org/class-sessions/{session_id}/cancel` | `variants.ts → cancelSession()` | — | 🔧 |
+| List sessions | GET | `/org/class-sessions` | `variants.ts → listClassSessions()` | `/offers/{id}/edit` (schedule tab) | 🔧 |
+| List session groups | GET | `/org/session-groups` | `variants.ts → listSessionGroups()` | — | 🔧 |
+| Get session group | GET | `/org/session-groups/{group_id}` | `variants.ts → getSessionGroup()` | — | 🔧 |
+| Cancel session group | POST | `/org/session-groups/{group_id}/cancel` | `variants.ts → cancelSessionGroup()` | — | 🔧 |
+| **Public** get variant | GET | `/variants/{variant_id}` | `variants.ts → getPublicVariant()` | — | 🔧 |
+| **Public** variant sessions | GET | `/variants/{variant_id}/class-sessions` | `variants.ts → listPublicVariantSessions()` | — | 🔧 |
+| **Public** session groups | GET | `/variants/{variant_id}/session-groups` | `variants.ts → listPublicSessionGroups()` | — | 🔧 |
 
 ### Bookings & Enrollments — Bruno: `01_parent/bookings/` + `01_parent/enrollments/` + `02_organizer/.../bookings/`
 
@@ -209,31 +212,38 @@ Legenda statusów:
 |-------|-------------------|-----------|-----------|--------|
 | Auth | 10 | 8 | 2 | 0 |
 | Users | 7 | 2 | 0 | 5 |
-| Organizations | 13 | 0 | 0 | 13 |
-| Offers | 11 | 0 | 0 | 11 |
-| Variants & Sessions | 11 | 0 | 0 | 11 |
+| Organizations | 16 | 16 | 0 | 0 |
+| Offers | 11 | 11 | 0 | 0 |
+| Variants & Sessions | 11 | 0 | 11 | 0 |
 | Bookings & Enrollments | 10 | 0 | 0 | 10 |
 | Payments & Finance | 6 | 0 | 0 | 6 |
 | Invoices | 5 | 0 | 0 | 5 |
 | Attendance | 3 | 0 | 0 | 3 |
 | Waitlist | 3 | 0 | 0 | 3 |
-| **RAZEM** | **79** | **10** | **2** | **67** |
+| **RAZEM** | **82** | **37** | **13** | **32** |
 
 ### Frontend — pliki integracji API
 
 ```
 src/lib/api/
-├── client.ts     # axios + interceptor (token, auto-refresh 401)
-├── auth.ts       # 10 funkcji (register, login, refresh, logout, me, OTP, password-reset, invitations)
-└── users.ts      # 2 funkcje (getProfile, updateProfile)
+├── client.ts          # axios + interceptor (token, auto-refresh 401)
+├── auth.ts            # 10 funkcji (register, login, refresh, logout, me, OTP, password-reset, invitations)
+├── users.ts           # 2 funkcje (getProfile, updateProfile)
+├── organizations.ts   # 16 funkcji (register, get, update, logo upload/confirm/delete, locations, verification, team, resources)
+├── offers.ts          # 12 funkcji (create, list, get, update, publish, archive, image upload/confirm/delete, uploadOfferImage, public list/get)
+└── variants.ts        # 11 funkcji (create/update variant, generate/cancel sessions, list sessions/groups, public endpoints)
 
 src/types/
 ├── auth.ts           # RegisterRequest, LoginRequest, UserResponse, LoginResponse, TokenResponse, ApiError...
 ├── user.ts           # ProfileResponse, ProfileUpdateRequest
-└── organization.ts   # OrgRole, OrgInvitationInfoResponse, OrgMemberResponse
+├── organization.ts   # OrgResponse, OrgCreateRequest, OrgUpdateRequest, LocationResponse, LogoUploadUrlResponse...
+├── offer.ts          # OfferCreateRequest, OfferUpdateRequest, OfferResponse, PaginatedOffersResponse, MeetingFormat...
+└── variant.ts        # VariantFormat, VariantCreateRequest, VariantUpdateRequest, VariantResponse, SessionInput, GenerateSessionsRequest, ClassSessionResponse, SessionGroupResponse...
 
 src/stores/
-└── auth.ts       # Zustand: user, profile, login, register, logout, restoreSession, fetchProfile, updateProfile
+├── auth.ts        # Zustand: user, profile, login, register, logout, restoreSession, fetchProfile, updateProfile
+├── onboarding.ts  # Zustand: 3-step wizard state + orgId, isSubmitting, apiError (API-connected)
+└── new-offer.ts   # Zustand: 6-step wizard state (kategoria, szczegoly, harmonogram, cennik) + auto-save (saveOffer, saveVariant, loadDraft) + reset()
 
 src/hooks/
 └── use-auth.ts   # displayName, initials, roleLabel + all store actions

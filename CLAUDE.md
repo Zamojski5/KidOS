@@ -10,8 +10,98 @@ Kiddosy: marketplace zajec dla dzieci (edukacja, sport, sztuka) w Polsce.
 - CORS: backend pozwala na localhost:3000
 - Auth: JWT Bearer tokens (access 30min + refresh 30 dni)
 - Waluta: PLN, kwoty jako Decimal z backendu
-- Core domain model: Offer -> Variant -> Session -> SeatHold -> Booking/Enrollment
+- Core domain model: system klockow LEGO (patrz nizej)
 - PRD z business logic: `Kidfront/PRD.md`
+
+## Domain model — system klockow LEGO
+
+Caly backend to system niezaleznych klockow, ktore mozna dowolnie laczyc. Kazdy klocek to osobny byt z wlasnym CRUD — frontend laczy je w UI bez potrzeby tworzenia nowych endpointow.
+
+### Hierarchia glowna
+```
+Organization (firma/szkola)
+  ├── Location[]        (fizyczne lokalizacje)
+  ├── Resource[]        (sale, instruktorzy, pokoje online)
+  ├── OrgMembership[]   (czlonkowie zespolu + role RBAC)
+  ├── OrgInvitation[]   (zaproszenia do zespolu)
+  │
+  └── Offer[]           (produkt w marketplace)
+        └── Variant[]   (wariant cenowy/formatowy oferty)
+              ├── SessionGroup[]   (grupowanie sesji, np. "Wiosna 2026")
+              │     └── ClassSession[]
+              └── ClassSession[]   (pojedyncze zajecia)
+                    ├── location_id?    → Location (opcjonalne)
+                    └── resources[]     → Resource[] (many-to-many, opcjonalne)
+```
+
+### Klocki — co z czym mozna laczyc
+
+| Klocek | Nalezy do | Opcjonalne polaczenia | Klucz |
+|--------|-----------|----------------------|-------|
+| **Organization** | owner User | — | Kontener glowny, wszystko nalezy do org |
+| **Location** | Organization | — | Adres fizyczny, moze byc aktywna/nieaktywna |
+| **Resource** | Organization | location_id? | Sala/instruktor/online, typ: sala/instructor/online_room |
+| **OrgMembership** | Organization + User | location_scope_id? | Rola RBAC, opcjonalny scope do lokalizacji |
+| **Offer** | Organization | — | Tytul, opis, kategoria, wiek, status: draft→published→archived |
+| **Variant** | Offer + Organization | — | Cena, format, capacity, zasady |
+| **SessionGroup** | Variant + Organization | — | Grupa sesji (zakres dat, nazwa) |
+| **ClassSession** | Variant + Organization | location_id?, session_group_id?, resources[] | Konkretny termin zajec |
+
+### 4 formaty wariantow (Variant.format)
+Format wariantu determinuje jak dzialaja rezerwacje i inventory:
+
+| Format | Opis | Inventory unit | Booking referencja |
+|--------|------|---------------|-------------------|
+| `recurring_class` | Regularne zajecia (co tydzien) | per variant | variant_id only |
+| `one_time_event` | Jednorazowe wydarzenie | per class_session | variant_id + class_session_id |
+| `multi_day_event` | Wielodniowe (np. kolonie) | per session_group | variant_id + session_group_id |
+| `appointment_slots` | Sloty czasowe (np. korepetycje) | per class_session | variant_id + class_session_id |
+
+### Flow rezerwacji
+```
+1. SeatHold (koszyk, TTL ~15min, rezerwuje capacity atomowo)
+   ├── variant_id (zawsze)
+   ├── class_session_id? (one_time_event, appointment_slots)
+   └── session_group_id? (multi_day_event)
+         ↓
+2a. Booking (potwierdzona rezerwacja, one-time)
+    └── snapshot cancel_policy_json na moment potwierdzenia
+         ↓
+2b. Enrollment (subskrypcja recurring, per child, billing_cycle: monthly/semester)
+```
+
+### AvailabilityLock — blokada zasobow
+Kiedy ClassSession + Resource sa polaczone → tworzy sie AvailabilityLock (TSTZRANGE) na ten zasob w danym czasie. Zapobiega podwojnemu przypisaniu zasobu (np. sala juz zajeta).
+
+### Capacity system
+- `SessionInventory`: unit_type (variant/session_group/class_session) + unit_id + capacity_max + reserved_count
+- Rezerwacja: atomowy UPDATE WHERE reserved_count + n <= capacity_max
+- `CapacityScope`: per_session / per_variant / per_period
+- `CapacityCounts`: children_only / all_attendees
+
+### Warstwa finansowa
+```
+PaymentTransaction → hold_id? / booking_id? / enrollment_id?
+Refund → booking_id? + payment_transaction_id? (type: cash/voucher)
+LedgerEntry → booking_id? / enrollment_id? / payment_transaction_id? / refund_id?
+Invoice → booking_id? / enrollment_id? (mode: external/platform_generated)
+Voucher → org_id, code, amount (jednorazowy)
+```
+
+### Warstwa komunikacji
+```
+Message → org_id?, recipient_user_id? (channel: email/sms, status: queued→sent)
+DomainEvent → event_type (booking.confirmed, booking.cancelled, waitlist.offered)
+  └── Worker przetwarza co 30s → tworzy Message
+```
+
+### Kluczowe zasady kompozycji
+1. **Izolacja org**: KAZDY byt waliduje org_id — nie mozna laczyc klockow z roznych organizacji
+2. **Format determinuje inventory**: Variant.format → jaki unit_type inventory → jakie FK w booking
+3. **Location i Resource sa NIEZALEZNE od siebie**: Session moze miec location bez resource, resource bez location, oba, lub zadne
+4. **Resource.type**: sala (fizyczna sala), instructor (instruktor jako zasob), online_room (pokoj wirtualny)
+5. **Kaskadowe anulowanie**: cancel session → release locks → release inventory → cancel bookings → domain events
+6. **Snapshot policy**: Booking zamraza cancel_policy_json z momentu potwierdzenia (nie z momentu zmiany wariantu)
 
 ## Commands (root)
 - `make setup` — setup obu projektow
@@ -90,7 +180,7 @@ WAZNE:
 ## Known mismatches backend<->frontend
 - **OfferCategory**: Backend: EDU, SPORT, ART (3). Frontend store: 7 kategorii z subcategories. Trzeba wyrownac.
 - **Offer fields**: Frontend `new-offer.ts` ma subjects/materials/amenities/learningGoals/parentPresence/whatToBring/searchTags — backend `OfferCreateRequest` ma title/description/images_json/category/age_min/age_max/tags_json. Te pola moga wymagac rozszerzenia backend schemas.
-- **Onboarding**: Frontend wizard (brand+address+verification) vs backend `OrgCreateRequest` (name+type+nip). Wiele pol frontendu (logo, IBAN, address) nie ma odpowiednikow w backend. Lokalizacja to osobny endpoint.
+- **Onboarding**: Podpiety step-by-step (register→location→verification). Logo via MinIO presigned URL. Weryfikacja NIP dummy (frontend only).
 - **Duplikaty frontend**: HeroSection.tsx/hero-section.tsx, HowItWorks.tsx/how-it-works.tsx, src/stores/onboarding.ts/src/lib/store/onboarding.ts
 
 ## Conventions
