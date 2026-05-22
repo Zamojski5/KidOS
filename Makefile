@@ -13,6 +13,8 @@ setup:
 # ────────────────────────────────────────────────────────────────────────────
 
 run:
+	$(MAKE) -C Kidback migrate
+	$(MAKE) -C Kidback seed
 	@bash -c 'trap "kill 0" EXIT; \
 	$(MAKE) -C Kidback dev & \
 	$(MAKE) -C Kidback worker & \
@@ -28,6 +30,7 @@ help:
 	@echo "KidOS — komendy:"
 	@echo ""
 	@echo "  make setup   Setup obu projektów (Kidback + Kidfront)"
-	@echo "  make run     Odpal wszystko (backend dev + worker + frontend dev)"
+	@echo "  make run     Migracje + seed + backend dev + worker + frontend dev"
+	@echo "               Seeduje dev@kiddosy.pl / password123"
 	@echo "               Ctrl+C ubija wszystkie procesy naraz"
 	@echo ""

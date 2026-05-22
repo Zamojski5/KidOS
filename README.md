@@ -28,8 +28,11 @@ git submodule update --init --recursive
 
 ```bash
 make setup    # Konfiguracja obu projektów (backend + frontend)
-make run      # Odpal wszystko w jednym terminalu (Ctrl+C zamyka wszystko)
+make run      # Migracje + seed + wszystko w jednym terminalu (Ctrl+C zamyka)
 ```
+
+`make run` odpala backend w `DEBUG=true` i seeduje konto dev:
+`dev@kiddosy.pl / password123`.
 
 ### Osobno (opcjonalnie)
 
@@ -40,6 +43,7 @@ cd Kidback
 make setup    # Pierwsza konfiguracja (Docker, migracje, env)
 make dev      # Serwer API → http://localhost:8000/docs
 make worker   # ARQ worker (cron jobs, eventy)
+make seed     # Seed dev@kiddosy.pl / password123
 ```
 
 #### Frontend
@@ -121,12 +125,12 @@ Legenda statusów:
 | Create offer | POST | `/org/offers` | `offers.ts → createOffer()` | `/offers/new/summary` | ✅ |
 | List org offers | GET | `/org/offers` | `offers.ts → listOrgOffers()` | `/offers` | ✅ |
 | Get org offer | GET | `/org/offers/{offer_id}` | `offers.ts → getOrgOffer()` | `/offers` | ✅ |
-| Update offer | PATCH | `/org/offers/{offer_id}` | `offers.ts → updateOffer()` | `/offers/[id]/edit` | ✅ |
+| Update offer | PATCH | `/org/offers/{offer_id}` | `offers.ts → updateOffer()` | `/offers/new/*` + `/offers/[id]/builder` | ✅ |
 | Publish offer | POST | `/org/offers/{offer_id}/publish` | `offers.ts → publishOffer()` | `/offers` + `/offers/new/summary` | ✅ |
 | Archive offer | POST | `/org/offers/{offer_id}/archive` | `offers.ts → archiveOffer()` | `/offers` | ✅ |
-| Image upload URL | POST | `/org/offers/{offer_id}/images/upload-url` | `offers.ts → getImageUploadUrl()` | `/offers/[id]/edit` | ✅ |
-| Confirm image | POST | `/org/offers/{offer_id}/images/confirm` | `offers.ts → confirmImageUpload()` | `/offers/[id]/edit` | ✅ |
-| Delete image | DELETE | `/org/offers/{offer_id}/images/{key}` | `offers.ts → deleteOfferImage()` | `/offers/[id]/edit` | ✅ |
+| Image upload URL | POST | `/org/offers/{offer_id}/images/upload-url` | `offers.ts → getImageUploadUrl()` | `/offers/new/details` | ✅ |
+| Confirm image | POST | `/org/offers/{offer_id}/images/confirm` | `offers.ts → confirmImageUpload()` | `/offers/new/details` | ✅ |
+| Delete image | DELETE | `/org/offers/{offer_id}/images/{key}` | `offers.ts → deleteOfferImage()` | `/offers/new/details` | ✅ |
 | **Public** list offers | GET | `/offers` | `offers.ts → listPublicOffers()` | `/all-activities` | ✅ |
 | **Public** get offer | GET | `/offers/{offer_id}` | `offers.ts → getPublicOffer()` | `/offers/[id]` | ✅ |
 
@@ -138,7 +142,7 @@ Legenda statusów:
 | Update variant | PATCH | `/org/variants/{variant_id}` | `variants.ts → updateVariant()` | `/offers/new` wizard (auto-save) | 🔧 |
 | Generate sessions | POST | `/org/class-sessions/generate` | `variants.ts → generateSessions()` | `/offers/new/summary` | 🔧 |
 | Cancel session | POST | `/org/class-sessions/{session_id}/cancel` | `variants.ts → cancelSession()` | — | 🔧 |
-| List sessions | GET | `/org/class-sessions` | `variants.ts → listClassSessions()` | `/offers/{id}/edit` (schedule tab) | 🔧 |
+| List sessions | GET | `/org/class-sessions` | `variants.ts → listClassSessions()` | `/offers/{id}/builder` + `/calendar` | 🔧 |
 | List session groups | GET | `/org/session-groups` | `variants.ts → listSessionGroups()` | — | 🔧 |
 | Get session group | GET | `/org/session-groups/{group_id}` | `variants.ts → getSessionGroup()` | — | 🔧 |
 | Cancel session group | POST | `/org/session-groups/{group_id}/cancel` | `variants.ts → cancelSessionGroup()` | — | 🔧 |
