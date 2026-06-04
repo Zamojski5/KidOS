@@ -45,13 +45,30 @@ export async function loginViaUi(
   await expectLoggedIn(page, user);
 }
 
-export async function gotoAsLoggedIn(
+export async function loginAdminViaUi(
   page: Page,
-  user: TestUser,
-  path: string,
+  admin: TestUser,
+  redirectPath = "/admin",
 ) {
+  await page.goto(`/admin/login?redirect=${encodeURIComponent(redirectPath)}`);
+  await page.getByLabel("Adres e-mail").fill(admin.email);
+  await page.locator("#admin-password").fill(admin.password);
+  await page.getByRole("button", { name: "Wejdz do panelu" }).click();
+  await expect(page).not.toHaveURL(/\/admin\/login/);
+  await expect(
+    page.getByText(admin.email).filter({ visible: true }).first(),
+  ).toBeVisible({
+    timeout: 15_000,
+  });
+}
+
+export async function gotoAsLoggedIn(page: Page, user: TestUser, path: string) {
   await page.goto(path);
-  if (await accountButton(page, user).isVisible({ timeout: 5_000 }).catch(() => false)) {
+  if (
+    await accountButton(page, user)
+      .isVisible({ timeout: 5_000 })
+      .catch(() => false)
+  ) {
     return;
   }
 
@@ -79,7 +96,9 @@ export async function bookFirstEligibleChildWithMonthlyCheckout(
   await startBookingWithPaymentOption(page, user, offerId, /Miesięcznie/, [
     childName,
   ]);
-  await expect(page.getByRole("heading", { name: "Testowa płatność" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Testowa płatność" }),
+  ).toBeVisible();
 }
 
 export async function startBookingWithPaymentOption(

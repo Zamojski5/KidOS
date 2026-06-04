@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  ApiClient,
   completeMonthlyBookingByApi,
+  createOrgMemberByInvitationApi,
   createOrganizerShellFixture,
   createRecurringOfferFixture,
   expectCustomerAggregate,
@@ -11,6 +13,13 @@ import {
 import { gotoAsLoggedIn, loginViaUi } from "../helpers/ui";
 
 const frontendURL = process.env.E2E_FRONTEND_URL ?? "http://127.0.0.1:13000";
+
+function isoInDays(days: number, hour: number, minute = 0): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  date.setHours(hour, minute, 0, 0);
+  return date.toISOString();
+}
 
 test.describe("KidOS E2E: regresje operacyjne organizacji", () => {
   test("zapamiętaj mnie trzyma sesję organizatora po odtworzeniu kontekstu", async ({
@@ -172,12 +181,125 @@ test.describe("KidOS E2E: regresje operacyjne organizacji", () => {
       invitedPage.getByRole("heading", { name: "Panel operacyjny" }),
     ).toBeVisible();
     await expect(invitedPage.getByText("Recepcja").first()).toBeVisible();
+    const invitedSidebar = invitedPage.getByRole("complementary");
+    await expect(
+      invitedSidebar.getByRole("link", { name: "Oferty" }),
+    ).toBeVisible();
+    await expect(
+      invitedSidebar.getByRole("link", { name: "Klienci" }),
+    ).toBeVisible();
+    await expect(
+      invitedSidebar.getByRole("link", { name: "Personel" }),
+    ).toHaveCount(0);
+    await expect(
+      invitedSidebar.getByRole("link", { name: "Finanse" }),
+    ).toHaveCount(0);
     await invitedContext.close();
 
     await page.reload();
     const memberRow = page.getByRole("row").filter({ hasText: invitedEmail }).first();
     await expect(memberRow).toBeVisible();
     await expect(memberRow.getByText("Aktywny")).toBeVisible();
+  });
+
+  test("instruktor po zaproszeniu widzi ograniczony panel i tylko własne zajęcia", async ({
+    browser,
+    page,
+    request,
+  }) => {
+    const runId = uniqueRunId();
+    const fixture = await createRecurringOfferFixture(request, {
+      runId,
+      capacity: 4,
+    });
+    const instructor = await createOrgMemberByInvitationApi(
+      request,
+      fixture.organizer,
+      runId,
+      "instructor",
+    );
+    const otherInstructor = await createOrgMemberByInvitationApi(
+      request,
+      fixture.organizer,
+      `${runId}-other`,
+      "instructor",
+    );
+    const orgApi = new ApiClient(request, fixture.organizer.token);
+    await orgApi.patch(`/organizations/resources/${fixture.instructorId}`, {
+      user_id: instructor.id,
+    });
+    const otherResource = await orgApi.post<Record<string, unknown>>(
+      "/organizations/resources",
+      {
+        name: `Inny prowadzący ${runId}`,
+        type: "instructor",
+        user_id: otherInstructor.id,
+        attributes_json: { specialties: ["szachy"] },
+      },
+    );
+    const otherOffer = await orgApi.post<Record<string, unknown>>("/org/offers", {
+      title: `Niewidoczna lekcja ${runId}`,
+      description: "Nie powinna pojawić się w kalendarzu pierwszego instruktora.",
+      category: "edu",
+      meeting_format: "in_person",
+    });
+    const otherVariant = await orgApi.post<Record<string, unknown>>("/org/variants", {
+      offer_id: otherOffer.id,
+      name: "Grupa innego prowadzącego",
+      format: "recurring_class",
+      age_min: 6,
+      age_max: 9,
+      capacity_max: 4,
+      capacity_scope: "per_session",
+      capacity_counts: "children_only",
+      pricing_unit: "per_person",
+      price: "120.00",
+      supervision_mode: "required",
+    });
+    await orgApi.post<Record<string, unknown>[]>("/org/class-sessions/generate", {
+      variant_id: otherVariant.id,
+      sessions: [
+        {
+          start_ts: isoInDays(2, 18),
+          end_ts: isoInDays(2, 19),
+          location_id: fixture.locationId,
+          resource_ids: [fixture.roomId, otherResource.id],
+        },
+      ],
+    });
+
+    await loginViaUi(page, instructor, "/dashboard");
+    await expect(page.getByRole("heading", { name: "Panel operacyjny" })).toBeVisible();
+    await expect(page.getByText("Instruktor").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Dashboard" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Kalendarz" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Oferty" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Klienci" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Personel" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Finanse" })).toHaveCount(0);
+
+    await gotoAsLoggedIn(page, instructor, "/calendar");
+    await expect(page.getByText(fixture.offerTitle).first()).toBeVisible();
+    await expect(page.getByText(`Niewidoczna lekcja ${runId}`)).toHaveCount(0);
+    await page
+      .getByRole("button")
+      .filter({ hasText: fixture.offerTitle })
+      .first()
+      .click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByText("Obecność i zapisane osoby")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Edytuj ofertę" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Odwołaj sesję" })).toHaveCount(0);
+    await expect(page.getByText("Szybka edycja sesji")).toHaveCount(0);
+
+    const restrictedContext = await browser.newContext({ baseURL: frontendURL });
+    const restrictedPage = await restrictedContext.newPage();
+    await loginViaUi(restrictedPage, instructor, "/staff");
+    await expect(restrictedPage).toHaveURL(/\/dashboard/);
+    await expect(
+      restrictedPage.getByRole("heading", { name: "Panel operacyjny" }),
+    ).toBeVisible();
+    await restrictedContext.close();
   });
 
   test("anulowanie aktywnego zapisu aktualizuje konto rodzica i agregaty klienta", async ({

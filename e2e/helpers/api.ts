@@ -165,6 +165,26 @@ export function uniqueRunId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+export async function createServiceAdmin(
+  request: APIRequestContext,
+  runId: string,
+): Promise<TestUser> {
+  const email = `service-admin-${runId}@e2e.nebula.homes`;
+  const password = "KidosE2e2026!StrongAccess";
+  const response = await request.post(`${apiURL}/e2e/admin/service-admin`, {
+    headers: { "x-e2e-secret": e2eSecret },
+    data: { email, password },
+  });
+  await expectApiStatus(response, "POST /e2e/admin/service-admin", 200);
+  const admin = (await response.json()) as { id: string; email: string };
+  return {
+    email: admin.email,
+    password,
+    token: "",
+    id: admin.id,
+  };
+}
+
 export async function registerUser(
   request: APIRequestContext,
   role: "organizer" | "parent",
@@ -369,15 +389,18 @@ export async function createRecurringOfferFixture(
     eligible: String(eligibleChild.id),
   };
   if (options.withSecondEligibleChild) {
-    const secondEligible = await parentApi.post<JsonRecord>("/users/me/children", {
-      first_name: "Tomek",
-      last_name: "E2E",
-      date_of_birth: options.childBirthDate ?? "2018-01-01",
-      notes: "Drugie dziecko testowe E2E",
-      consent_data_processing: true,
-      consent_last_name_visible: true,
-      consent_health_data: true,
-    });
+    const secondEligible = await parentApi.post<JsonRecord>(
+      "/users/me/children",
+      {
+        first_name: "Tomek",
+        last_name: "E2E",
+        date_of_birth: options.childBirthDate ?? "2018-01-01",
+        notes: "Drugie dziecko testowe E2E",
+        consent_data_processing: true,
+        consent_last_name_visible: true,
+        consent_health_data: true,
+      },
+    );
     await waitForChildVisible(request, parent.token, String(secondEligible.id));
     children.secondEligible = String(secondEligible.id);
   }
@@ -422,7 +445,12 @@ export async function createOrganizerWorkspaceFixture(
   request: APIRequestContext,
   runId: string,
 ): Promise<OrganizerWorkspaceFixture> {
-  const organizer = await registerUser(request, "organizer", runId, "organizer");
+  const organizer = await registerUser(
+    request,
+    "organizer",
+    runId,
+    "organizer",
+  );
   const orgApi = new ApiClient(request, organizer.token);
 
   const org = await orgApi.post<JsonRecord>("/organizations/register", {
@@ -475,7 +503,12 @@ export async function createOrganizerShellFixture(
   request: APIRequestContext,
   runId: string,
 ): Promise<OrganizerShellFixture> {
-  const organizer = await registerUser(request, "organizer", runId, "organizer");
+  const organizer = await registerUser(
+    request,
+    "organizer",
+    runId,
+    "organizer",
+  );
   const orgApi = new ApiClient(request, organizer.token);
   const orgName = `E2E Studio ${runId}`;
 
@@ -526,15 +559,18 @@ export async function createParentChildrenFixture(
   };
 
   if (options?.withSecondEligibleChild) {
-    const secondEligible = await parentApi.post<JsonRecord>("/users/me/children", {
-      first_name: "Tomek",
-      last_name: "E2E",
-      date_of_birth: options.childBirthDate ?? "2018-01-01",
-      notes: "Drugie dziecko testowe E2E",
-      consent_data_processing: true,
-      consent_last_name_visible: true,
-      consent_health_data: true,
-    });
+    const secondEligible = await parentApi.post<JsonRecord>(
+      "/users/me/children",
+      {
+        first_name: "Tomek",
+        last_name: "E2E",
+        date_of_birth: options.childBirthDate ?? "2018-01-01",
+        notes: "Drugie dziecko testowe E2E",
+        consent_data_processing: true,
+        consent_last_name_visible: true,
+        consent_health_data: true,
+      },
+    );
     await waitForChildVisible(request, parent.token, String(secondEligible.id));
     children.secondEligible = String(secondEligible.id);
   }
@@ -633,12 +669,7 @@ export async function createVariantFormatFixture(
     options.runId,
     "organizer",
   );
-  const parent = await registerUser(
-    request,
-    "parent",
-    options.runId,
-    "parent",
-  );
+  const parent = await registerUser(request, "parent", options.runId, "parent");
   const orgApi = new ApiClient(request, organizer.token);
   const parentApi = new ApiClient(request, parent.token);
 
@@ -701,7 +732,9 @@ export async function createVariantFormatFixture(
     buffer_minutes: options.format === "appointment_slots" ? 15 : 0,
   });
   const billingOptions = variant.billing_options as JsonRecord[];
-  const upfrontOption = billingOptions.find((option) => option.kind === "upfront");
+  const upfrontOption = billingOptions.find(
+    (option) => option.kind === "upfront",
+  );
   const monthlyOption = billingOptions.find(
     (option) => option.kind === "monthly_subscription",
   );
@@ -713,7 +746,10 @@ export async function createVariantFormatFixture(
     expect(monthlyOption, "recurring monthly billing option").toBeTruthy();
     expect(semesterOption, "recurring semester billing option").toBeTruthy();
   } else {
-    expect(upfrontOption, `${options.format} upfront billing option`).toBeTruthy();
+    expect(
+      upfrontOption,
+      `${options.format} upfront billing option`,
+    ).toBeTruthy();
   }
   expect(primaryOption, "primary billing option").toBeTruthy();
 
@@ -824,7 +860,11 @@ export async function waitForChildVisible(
   const response = await request.get(`${apiURL}/users/me/children`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  await expectApiStatus(response, "GET /users/me/children after child create", 200);
+  await expectApiStatus(
+    response,
+    "GET /users/me/children after child create",
+    200,
+  );
   const children = (await response.json()) as JsonRecord[];
   expect(
     children.some((child) => String(child.id) === childId),
