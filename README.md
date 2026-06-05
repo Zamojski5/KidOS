@@ -63,7 +63,7 @@ git submodule update --remote --merge
 
 ## Status integracji API → Frontend
 
-> Ostatnia aktualizacja: 2026-04-11
+> Ostatnia aktualizacja: 2026-06-04
 
 Legenda statusów:
 - ✅ **Gotowe** — serwis + typy + UI podpięte i działające
@@ -91,11 +91,32 @@ Legenda statusów:
 |----------|--------|-------------|-----------------|-----------|--------|
 | Get profile | GET | `/users/me/profile` | `users.ts → getProfile()` | `/my-account/settings` | ✅ |
 | Update profile | PATCH | `/users/me/profile` | `users.ts → updateProfile()` | `/my-account/settings` | ✅ |
-| Create child | POST | `/users/me/children` | — | — | ❌ |
-| List children | GET | `/users/me/children` | — | — | ❌ |
-| Get child | GET | `/users/me/children/{child_id}` | — | — | ❌ |
-| Update child | PATCH | `/users/me/children/{child_id}` | — | — | ❌ |
-| Delete child | DELETE | `/users/me/children/{child_id}` | — | — | ❌ |
+| Create child | POST | `/users/me/children` | `children.ts → createChild()` | `/my-account` (onboarding) + `/my-account/children` | ✅ |
+| List children | GET | `/users/me/children` | `children.ts → getChildren()` | `/my-account` + `/my-account/children` | ✅ |
+| Get child | GET | `/users/me/children/{child_id}` | `children.ts → getChild()` | `/my-account/children` | ✅ |
+| Update child | PATCH | `/users/me/children/{child_id}` | `children.ts → updateChild()` | `/my-account/children` | ✅ |
+| Delete child | DELETE | `/users/me/children/{child_id}` | `children.ts → deleteChild()` | `/my-account/children` | ✅ |
+| Child photo upload URL | POST | `/users/me/children/{child_id}/photo/upload-url` | `children.ts → getChildPhotoUploadUrl()` | `/my-account` (onboarding) | ✅ |
+| Child photo confirm | POST | `/users/me/children/{child_id}/photo/confirm` | `children.ts → confirmChildPhoto()` | `/my-account` (onboarding) | ✅ |
+| Child photo delete | DELETE | `/users/me/children/{child_id}/photo` | `children.ts → deleteChildPhoto()` | — | 🔧 |
+
+### Favorites (`/users/me/favorites`)
+
+| Endpoint | Metoda | Ścieżka API | Frontend serwis | Strona/UI | Status |
+|----------|--------|-------------|-----------------|-----------|--------|
+| List favorites | GET | `/users/me/favorites` | `favorites.ts → listFavorites()` | `/my-account` + `/my-account/favorites` | ✅ |
+| Add favorite | POST | `/users/me/favorites` | `favorites.ts → addFavorite()` | heart on `/all-activities` (OfferPanel) | ✅ |
+| Remove favorite | DELETE | `/users/me/favorites/{offer_id}` | `favorites.ts → removeFavorite()` | heart toggle (Ulubione + marketplace) | ✅ |
+
+### Dashboard rodzica (parent)
+
+| Endpoint | Metoda | Ścieżka API | Frontend serwis | Strona/UI | Status |
+|----------|--------|-------------|-----------------|-----------|--------|
+| Children schedule | GET | `/me/children-schedule?date=` | `schedule.ts → getChildrenSchedule()` | dashboard timeline „Zajęcia moich dzieci" + „Dziś N zajęć" | ✅ |
+| Reservations (bookings+enrollments) | GET | `/me/reservations` | `bookings.ts → getMyReservations()` | `/my-account/bookings` (Moje rezerwacje) | ✅ |
+| Cancel booking | POST | `/me/bookings/{id}/cancel` | `bookings.ts → cancelMyBooking()` | Moje rezerwacje (Anuluj) | ✅ |
+| Cancel enrollment | POST | `/me/enrollments/{id}/cancel` | `bookings.ts → cancelMyEnrollment()` | Moje rezerwacje (Anuluj) | ✅ |
+| Pay installment | POST | `/payments/installments/{id}/checkout` | `payments.ts → createInstallmentCheckout()` | Moje rezerwacje (Zapłać) | ✅ |
 
 ### Organizations (`/organizations`) — Bruno: `02_organizer/organizations/`
 
