@@ -1,6 +1,6 @@
 [submodule "Kidback"]
 	path = Kidback
-	url = git@github.com:Zamojski5/kiddosy-backend.git
+	url = https://github.com/Zamojski5/kiddosy-backend.git
 [submodule "Kidfront"]
 	path = Kidfront
-	url = git@github.com:Zamojski5/kiddosy-frontend.git
+	url = https://github.com/Zamojski5/kiddosy-frontend.git
