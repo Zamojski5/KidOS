@@ -1,0 +1,142 @@
+name: e2e
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kidos-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: kidback
+          POSTGRES_PASSWORD: kidback
+          POSTGRES_DB: kidback_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kidback -d kidback_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      storage:
+        image: adobe/s3mock:5.0.0
+        ports:
+          - 9090:9090
+    env:
+      CI: "1"
+      DEBUG: "true"
+      E2E_SECRET: e2e-ci-secret
+      E2E_DATABASE_URL: postgresql+asyncpg://kidback:kidback@127.0.0.1:5432/kidback_e2e
+      E2E_REDIS_URL: redis://127.0.0.1:6379/2
+      E2E_API_URL: http://127.0.0.1:18000/api/v1
+      E2E_FRONTEND_URL: http://127.0.0.1:13000
+      E2E_STORAGE_ENDPOINT: http://127.0.0.1:9090
+      E2E_STORAGE_URL: http://127.0.0.1:9090/kidback-e2e
+      E2E_STORAGE_ACCESS_KEY: kidback
+      E2E_STORAGE_SECRET_KEY: kidback123
+      E2E_STORAGE_BUCKET: kidback-e2e
+      E2E_STORAGE_REGION: us-east-1
+      E2E_JWT_SECRET_KEY: e2e-ci-jwt-secret-key-not-for-production
+      E2E_OTP_SECRET_KEY: e2e-ci-otp-secret-key-not-for-production
+      E2E_STRIPE_SECRET_KEY: sk_test_placeholder
+      E2E_STRIPE_PUBLISHABLE_KEY: pk_test_placeholder
+      E2E_STRIPE_WEBHOOK_SECRET: whsec_placeholder
+      E2E_RESEND_API_KEY: re_dev_placeholder
+      B2B_BILLING_ENFORCED: "false"
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - run: uv python install 3.13
+      - run: uv sync --frozen
+        working-directory: Kidback
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Kidfront/package-lock.json
+
+      - run: npm ci
+        working-directory: Kidfront
+
+      - run: npx playwright install --with-deps chromium
+        working-directory: Kidfront
+
+      - name: Wait for services
+        run: |
+          cd Kidback
+          uv run python - <<'PY'
+          import socket
+          import time
+
+          for name, address in {
+              "postgres": ("127.0.0.1", 5432),
+              "redis": ("127.0.0.1", 6379),
+              "storage": ("127.0.0.1", 9090),
+          }.items():
+              deadline = time.time() + 120
+              while True:
+                  try:
+                      with socket.create_connection(address, timeout=2):
+                          break
+                  except OSError as exc:
+                      if time.time() > deadline:
+                          raise RuntimeError(f"{name} is not reachable") from exc
+                      time.sleep(2)
+          PY
+
+      - name: Migrate database
+        working-directory: Kidback
+        env:
+          DATABASE_URL: ${{ env.E2E_DATABASE_URL }}
+          REDIS_URL: ${{ env.E2E_REDIS_URL }}
+          STORAGE_ENDPOINT: ${{ env.E2E_STORAGE_ENDPOINT }}
+          STORAGE_ACCESS_KEY: ${{ env.E2E_STORAGE_ACCESS_KEY }}
+          STORAGE_SECRET_KEY: ${{ env.E2E_STORAGE_SECRET_KEY }}
+          STORAGE_BUCKET: ${{ env.E2E_STORAGE_BUCKET }}
+          STORAGE_REGION: ${{ env.E2E_STORAGE_REGION }}
+          JWT_SECRET_KEY: ${{ env.E2E_JWT_SECRET_KEY }}
+          OTP_SECRET_KEY: ${{ env.E2E_OTP_SECRET_KEY }}
+          STRIPE_SECRET_KEY: ${{ env.E2E_STRIPE_SECRET_KEY }}
+          STRIPE_PUBLISHABLE_KEY: ${{ env.E2E_STRIPE_PUBLISHABLE_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ env.E2E_STRIPE_WEBHOOK_SECRET }}
+          RESEND_API_KEY: ${{ env.E2E_RESEND_API_KEY }}
+        run: uv run alembic upgrade head
+
+      - run: make e2e-ci
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kidos-e2e-${{ github.sha }}
+          path: |
+            e2e/test-results
+            e2e/playwright-report
+          retention-days: 14
